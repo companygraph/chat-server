@@ -1214,13 +1214,13 @@ test("the note of a flow says who does each step, what follows what and on which
     { title: "Publish a release", type: "flow" },
   ]);
   assert.deepEqual(note.relations, [
-    { says: "Specification approved is done by Backend Engineer" },
+    { says: "Specification approved happens in the lane of Backend Engineer" },
     { says: "Write the change is done by Backend Engineer" },
     { says: "Run the suite is done by Build server" },
     { says: "Review the change is done by Reviewer" },
     { says: "Write the draft page is done by Backend Engineer" },
     { says: "Read the draft page is done by Reviewer" },
-    { says: "Change handed to release is done by Reviewer" },
+    { says: "Change handed to release happens in the lane of Reviewer" },
     { says: "Fix the findings is done by Backend Engineer" },
     { says: "Specification approved leads to Write the change" },
     { says: "Write the change leads to Run the suite" },
@@ -1239,6 +1239,7 @@ test("the note of a flow says who does each step, what follows what and on which
   assert.match(note.steps, /a diamond stands where the path splits or comes together and decides nothing/);
   assert.match(note.steps, /a dashed line is a message/);
   assert.match(note.steps, /never that a lane owns a step/);
+  assert.match(note.steps, /an event in a lane happens there and is done by no one, so never write that an event is done by anyone/);
   for (const key of ["path", "asks", "splits", "joins", "messages"]) assert.equal(key in note, false, `the note words ${key} and does not pass it on`);
 });
 
@@ -1319,6 +1320,20 @@ test("an outside party is named by its words", async () => {
   ]);
   assert.match(note.steps, /never call it a step/);
   assert.equal(JSON.stringify(note.nodes).includes("Claimant"), false, "the party is in no node");
+});
+
+// An event is told apart only by the circle the host draws it as; a source with no circle, as
+// from a host that draws an event some other way, says every step is done by its lane.
+test("a step the source draws as no circle is done by its lane, and one drawn as a circle happens in it", async () => {
+  const nodes = [
+    { node: "n0", id: "a", title: "Claim filed", type: "step", lane: "Clerk" },
+    { node: "n1", id: "b", title: "Check the policy", type: "step", lane: "Clerk" },
+  ];
+  const path = [{ from: "a", to: "b", when: null }];
+  const square = await noteOf(stepsAnswer({ nodes, path, mermaid: 'flowchart LR\n  subgraph l0 ["Clerk"]\n    n0["Claim filed"]\n    n1("Check the policy")\n  end\n  n0 --> n1' }));
+  assert.deepEqual(square.note.relations.map((r) => r.says).slice(0, 2), ["Claim filed is done by Clerk", "Check the policy is done by Clerk"]);
+  const round = await noteOf(stepsAnswer({ nodes, path, mermaid: 'flowchart LR\n  subgraph l0 ["Clerk"]\n    n0(("Claim filed"))\n    n1("Check the policy")\n  end\n  n0 --> n1' }));
+  assert.deepEqual(round.note.relations.map((r) => r.says).slice(0, 2), ["Claim filed happens in the lane of Clerk", "Check the policy is done by Clerk"]);
 });
 
 test("a path longer than the note holds says how many relations it left out", async () => {
