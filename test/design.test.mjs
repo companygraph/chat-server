@@ -13,9 +13,9 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 // The rules as the model reads them with every condition met: a model with questions and their
-// kinds, a host that draws and whose list takes on, by and where, and a date.
+// kinds and with flows, a host that draws and whose list takes on, by and where, and a date.
 function rulesInOrder() {
-  const types = [{ type: "question", count: 1, owner: null }, { type: "question-kind", count: 1, owner: null }];
+  const types = [{ type: "question", count: 1, owner: null }, { type: "question-kind", count: 1, owner: null }, { type: "flow", count: 1, owner: null }];
   const prompt = systemPrompt("x", "en", types, ["A question?"], undefined, false, true, { today: "2026-10-06", facts: true });
   const body = prompt.split("\n\n").find((part) => part.startsWith(RULES[0]));
   assert.ok(body, "the prompt holds the rules as one part");

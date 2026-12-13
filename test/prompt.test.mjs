@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { systemPrompt, typeMap, questionIndexLine, RULES, QUESTION_RULE, KIND_RULE, LANGS, DIAGRAM_RULE, DEFAULT_QUESTION_INDEX_CHARS, nameNote, FACTS_RULE } from "../lib/prompt.mjs";
+import { systemPrompt, typeMap, questionIndexLine, RULES, QUESTION_RULE, KIND_RULE, LANGS, DIAGRAM_RULE, DIAGRAM_RULE_WITHOUT_STEPS, DEFAULT_QUESTION_INDEX_CHARS, nameNote, FACTS_RULE } from "../lib/prompt.mjs";
 
 // lib/prompt.mjs's RULES copied verbatim: at 63e6367, before the question index existed, and
 // since 0.12.2 with the escape sentence narrowed and the identity sentence added, both inside
@@ -190,12 +190,31 @@ test("a language the widget does not send falls back to English", () => {
   assert.match(systemPrompt("x", "fr"), /answer in English\.$/);
 });
 
+// A model that takes the flow pack, the one the steps shape draws from.
+const FLOWS = [{ type: "flow", count: 3, owner: null }, { type: "step", count: 18, owner: "flow" }];
+
+// The rule as it was before a flow could be drawn step by step, word for word: a host whose model
+// takes no flow pack refuses steps for every phase, so a model without flows is never offered it.
+const RULE_WITHOUT_STEPS = "A visitor who asks to see how the concepts relate, how a process runs, or how something connects is shown a picture: call diagram, with shape concepts, process, neighborhood, context, aggregate, flow, lifecycle, organization, system, holds, usecase, scenario or requirements; one who asks to see the meta-model, the schemas or the types the model is written in, or what it is based on, is shown shape schema, with type where they name one, not shape concepts; one who names core or a pack, the landscape pack, the requirements pack, is shown shape schema with unit where the tool takes one, the pack's name alone, and never with type; the meta-model is always this model's schemas, so a question about what it is gets that answer. One who asks to see a bounded context, or the diagrams of one, is shown shape context, then aggregate, then flow, then lifecycle, all with the context's id, and the answer names what each drew; where aggregate refuses as empty, the map stands alone and the answer says only that the context holds no aggregate; otherwise, where flow or lifecycle refuses as empty, the answer says in one sentence that the model does not describe that flow or lifecycle yet. One who asks for the sequence or the lifecycle of a context or an aggregate is shown that shape alone, flow for the sequence, with its id. One who asks how the company is organized or for an org chart is shown shape organization, with a group's id where they name one, then calls get_entity on every group it drew, and the answer names each group's lead, its members and its open positions as those pages give them, never as read off the picture or its lines; where its omitted is above zero, the answer says in one sentence that the groups outside the line are drawn when one is named. One who asks who leads a group or who works in one is answered from that group's page through get_entity, in words, and shown no picture unless they ask to see one. One who asks to see a system, or the diagram of one, what it connects to, what runs on it or what it runs on, or what data it holds, is shown shape system and then shape holds, both with the system's id, never shape neighborhood, since a system's connections are its landscape, and a name that is both a surface's and a system's is read as the system's, the surface named in one sentence; the answer names what each drew; where holds refuses as empty, the landscape stands alone and the answer says in one sentence that the model names no data the system holds. One who asks which system masters a concept is answered in words from the pages through get_entity, and shown no picture unless they ask to see one. One who asks to see a use case, or the diagram of one, who wants what from it or what it is held to, is shown shape usecase and then shape requirements, both with the use case's id, and the answer names what each drew; where requirements refuses as empty, the use case stands alone and the answer says in one sentence that the model names no requirement it is held to. One who asks how a use case runs, its steps, or what happens when something goes wrong, is shown shape scenario alone, with its id. One who asks what a feature or a product is held to is shown shape requirements with that id, and one who asks about a requirement by its name is shown shape requirements with the requirement's id. Then write a sentence or two naming what it drew by title, or for shape schema the one sentence and the short list the tool's note asks for, with no table of it, stating only the relations the tool listed, or for an organization what get_entity gave for its groups, and never the picture itself, in Mermaid or any other form, because the widget draws it under the answer. Where diagram refuses for any other reason, answer in words and a table as you would without it.";
+test("the diagram rule offers steps only to a model that has flows, and is otherwise what it was", () => {
+  const md = RULES.find((r) => r.startsWith("Write Markdown of this subset"));
+  assert.equal(DIAGRAM_RULE_WITHOUT_STEPS, RULE_WITHOUT_STEPS);
+  const without = systemPrompt("I.", "en", [{ type: "phase", count: 3, owner: "process" }], [], DEFAULT_QUESTION_INDEX_CHARS, false, true);
+  assert.ok(without.includes(`${md} ${RULE_WITHOUT_STEPS} `));
+  assert.ok(!without.includes("shape steps"));
+  assert.ok(!without.includes(DIAGRAM_RULE));
+  const withFlows = systemPrompt("I.", "en", FLOWS, [], DEFAULT_QUESTION_INDEX_CHARS, false, true);
+  assert.ok(withFlows.includes(`${md} ${DIAGRAM_RULE} `));
+  assert.ok(withFlows.includes("One who asks to see a flow by its name, or how a phase runs step by step, is shown shape steps alone"));
+  assert.ok(!withFlows.includes(RULE_WITHOUT_STEPS));
+});
+
 test("the picture sentence follows the Markdown rule where the host draws, and is absent where it does not", () => {
   const md = RULES.find((r) => r.startsWith("Write Markdown of this subset"));
   const without = systemPrompt("I.", "en", []);
   assert.ok(!without.includes(DIAGRAM_RULE));
   assert.ok(without.includes(md));
-  const withIt = systemPrompt("I.", "en", [], [], DEFAULT_QUESTION_INDEX_CHARS, false, true);
+  const withIt = systemPrompt("I.", "en", FLOWS, [], DEFAULT_QUESTION_INDEX_CHARS, false, true);
   assert.ok(withIt.includes(`${md} ${DIAGRAM_RULE}`));
   assert.match(DIAGRAM_RULE, /\bdiagram\b/);
   assert.match(DIAGRAM_RULE, /never the picture itself/);
