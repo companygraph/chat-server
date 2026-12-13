@@ -201,7 +201,7 @@ test("the picture sentence follows the Markdown rule where the host draws, and i
   assert.match(DIAGRAM_RULE, /never the picture itself/);
   assert.match(DIAGRAM_RULE, /only the relations the tool listed/);
   assert.match(DIAGRAM_RULE, /bounded context/);
-  assert.match(DIAGRAM_RULE, /shape concepts, process, neighborhood, context, aggregate, flow, lifecycle, organization, system, holds, usecase, scenario or requirements/);
+  assert.match(DIAGRAM_RULE, /shape concepts, process, neighborhood, context, aggregate, flow, lifecycle, organization, system, holds, usecase, scenario, requirements or steps/);
   assert.match(DIAGRAM_RULE, /One who asks to see a use case, or the diagram of one, who wants what from it or what it is held to, is shown shape usecase and then shape requirements, both with the use case's id, and the answer names what each drew; where requirements refuses as empty, the use case stands alone and the answer says in one sentence that the model names no requirement it is held to\. One who asks how a use case runs, its steps, or what happens when something goes wrong, is shown shape scenario alone, with its id\. One who asks what a feature or a product is held to is shown shape requirements with that id, and one who asks about a requirement by its name is shown shape requirements with the requirement's id/);
   assert.match(DIAGRAM_RULE, /One who asks to see a system, or the diagram of one, what it connects to, what runs on it or what it runs on, or what data it holds, is shown shape system and then shape holds, both with the system's id, never shape neighborhood, since a system's connections are its landscape, and a name that is both a surface's and a system's is read as the system's, the surface named in one sentence; the answer names what each drew; where holds refuses as empty, the landscape stands alone and the answer says in one sentence that the model names no data the system holds/);
   assert.match(DIAGRAM_RULE, /One who asks which system masters a concept is answered in words from the pages through get_entity, and shown no picture unless they ask to see one/);
@@ -216,6 +216,18 @@ test("the picture sentence follows the Markdown rule where the host draws, and i
   assert.match(DIAGRAM_RULE, /where flow or lifecycle refuses as empty, the answer says in one sentence that the model does not describe that flow or lifecycle yet/);
   assert.match(DIAGRAM_RULE, /asks for the sequence or the lifecycle of a context or an aggregate is shown that shape alone, flow for the sequence/);
   assert.match(DIAGRAM_RULE, /Where diagram refuses for any other reason, answer in words and a table/);
+});
+
+// Four pictures show a thing that runs: a process as a whole, a use case's scenario, the sequence
+// of a context or an aggregate, and a flow step by step. The type of what is asked about says
+// which, so the sentence for steps names the other three beside it, and the three older sentences
+// stand as they were. Where steps refuses, as for a phase no flow realizes, the answer goes on in
+// words and nothing is drawn.
+test("the diagram rule shows a flow step by step only where a flow or a phase is asked about", () => {
+  assert.ok(DIAGRAM_RULE.includes("One who asks to see a flow by its name, or how a phase runs step by step, is shown shape steps alone, with the flow's or the phase's id; a process as a whole stays shape process, how a use case runs stays shape scenario, and the sequence of a context or an aggregate stays shape flow, so the type of what is asked about says which; where steps refuses, the answer says in one sentence that the model does not describe those steps yet and goes on in words."));
+  assert.ok(DIAGRAM_RULE.startsWith("A visitor who asks to see how the concepts relate, how a process runs, or how something connects is shown a picture: call diagram, with shape "));
+  assert.ok(DIAGRAM_RULE.includes("One who asks how a use case runs, its steps, or what happens when something goes wrong, is shown shape scenario alone, with its id."));
+  assert.ok(DIAGRAM_RULE.includes("One who asks for the sequence or the lifecycle of a context or an aggregate is shown that shape alone, flow for the sequence, with its id. One who asks to see a flow by its name"));
 });
 
 // The note on a picture of the schemas asks for a short list, where this rule asks for a
