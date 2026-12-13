@@ -1270,7 +1270,7 @@ test("the note of a flow says who does each step, what follows what and on which
     { says: "Write the draft page leads to Read the draft page" },
     { says: "Read the draft page leads to Change handed to release" },
     { says: "Fix the findings leads to Run the suite" },
-    { says: "Change handed to release sends a message to Publish a release, where \"Release requested\" receives it" },
+    { says: "Change handed to release sends \"Reviewed change\" to Publish a release" },
   ]);
   assert.equal("relationsOmitted" in note, false);
   assert.match(note.steps, /a step of the flow or another flow it exchanges messages with/);
@@ -1358,7 +1358,7 @@ test("an outside party is named by its words", async () => {
     "Claim received leads to Decision sent",
     "Claimant sends a message to Claim received",
     "Decision sent sends a message to Claimant",
-    "Decision sent sends a message to Pay out, where \"Payment ordered\" receives it",
+    "Decision sent sends \"Payment ordered\" to Pay out",
   ]);
   assert.match(note.steps, /never call it a step/);
   assert.equal(JSON.stringify(note.nodes).includes("Claimant"), false, "the party is in no node");
