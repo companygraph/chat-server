@@ -17,7 +17,7 @@ export const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 // requirements it holds. The example has no manifest to name them, so they are named here
 // once; each pack's schemas ride beside core's under `<pack>/<file>`, the key the parser reads a
 // pack's schema by, or the parser refuses the pack's folders as declared by no schema (R13).
-const EXAMPLE_PACKS = ["organization", "landscape", "requirements"];
+const EXAMPLE_PACKS = ["organization", "landscape", "requirements", "flow"];
 
 export function exampleSnapshot() {
   const files = readDir(path.join(fixtures, "example", "model"));
