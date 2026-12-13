@@ -144,6 +144,16 @@ export declare function namesPastTheCap(host: Host, data: any): Promise<Title[]>
  * @param {Record<string, unknown>} input
  */
 export declare const withFile: (name: string, input: Record<string, unknown>) => Record<string, unknown>;
+export declare const NO_STEPS_NOTE = "This model describes no steps of any flow. Say in one sentence that the model does not describe those steps yet, never what this tool answered or why, then answer the question in words from the page of what was asked about, read through get_entity and cited, as you would with no picture.";
+/**
+ * @param {string} name
+ * @param {Record<string, unknown> | null | undefined} input
+ * @param {{ isError?: boolean; data?: any }} r
+ */
+export declare const noFlowPack: (name: string, input: Record<string, unknown> | null | undefined, r: {
+    isError?: boolean;
+    data?: any;
+}) => boolean;
 /** @param {string} text */
 export declare function withoutFile(text: string): string;
 export declare const MESSAGE_DEADLINE_MS = 870000;

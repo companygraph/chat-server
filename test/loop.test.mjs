@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { answer, MESSAGE_DEADLINE_MS, namesIn, namesPastTheCap, NAME_CAP, foundNothing, diagramOf, diagramNote, restsOf, restsNote } from "../lib/loop.mjs";
+import { answer, MESSAGE_DEADLINE_MS, namesIn, namesPastTheCap, NAME_CAP, foundNothing, diagramOf, diagramNote, restsOf, restsNote, noFlowPack, NO_STEPS_NOTE } from "../lib/loop.mjs";
 import { connectHost } from "../lib/host.mjs";
 import { Meter, MemoryStore, ReaderMeter, ESTIMATE, estimateFor, units } from "../lib/meter.mjs";
 import { overForTest } from "../lib/model.mjs";
@@ -531,6 +531,47 @@ test("a refused diagram draws nothing, and the model reads the refusal", async (
   assert.ok(!events.some(([e]) => e === "diagram"));
   const result = model.requests[1].messages.at(-1).content[0];
   assert.equal(result.is_error, true);
+  assert.match(result.content, /nothing\/here/);
+});
+
+// A model without the flow pack describes no steps, and the host refuses steps there as a type
+// no schema declares, which a visitor can do nothing with: the model reads instead that the model
+// does not describe those steps yet, and answers in words. Any other refusal it reads as it came.
+const noFlowRefusal = {
+  isError: true,
+  text: 'no schema declares "flow"; the declared types are concept, phase, process',
+  data: { error: { code: "unknown_type", message: 'no schema declares "flow"; the declared types are concept, phase, process', details: { type: "flow", declared: ["concept", "phase", "process"] } }, model: {} },
+};
+
+test("a model without the flow pack is said to describe no steps, and the host's refusal is not passed on", async () => {
+  const withoutFlows = { ...host, tools: host.tools, call: async (name, input) => (name === "diagram" && input.shape === "steps" ? noFlowRefusal : host.call(name, input)) };
+  const model = fakeModel([toolTurn("diagram", { shape: "steps", id: "processes/delivery/phases/build" }), textTurn("The model does not describe those steps yet.")]);
+  const { events, emit } = collect();
+  await answer({ host: withoutFlows, model, meter: meter() }, { messages: [{ role: "user", content: "how does build run step by step?" }], lang: "en" }, emit);
+  assert.ok(!events.some(([e]) => e === "diagram"));
+  const result = model.requests[1].messages.at(-1).content[0];
+  assert.equal(result.content, NO_STEPS_NOTE);
+  assert.doesNotMatch(result.content, /schema|declare/);
+  assert.match(NO_STEPS_NOTE, /one sentence that the model does not describe those steps yet/);
+});
+
+test("noFlowPack holds only a steps call refused because no schema declares a flow", () => {
+  assert.equal(noFlowPack("diagram", { shape: "steps", id: "x" }, noFlowRefusal), true);
+  assert.equal(noFlowPack("diagram", { shape: "flow", id: "x" }, noFlowRefusal), false, "a context's sequence is the software pack's, not the flow pack's");
+  assert.equal(noFlowPack("search", { shape: "steps" }, noFlowRefusal), false);
+  const other = { ...noFlowRefusal, data: { error: { code: "unknown_type", details: { type: "aggregate" } } } };
+  assert.equal(noFlowPack("diagram", { shape: "steps", id: "x" }, other), false);
+  const unrealized = { isError: true, text: "", data: { error: { code: "cannot_draw", details: { shape: "steps", reason: "unrealized" } } } };
+  assert.equal(noFlowPack("diagram", { shape: "steps", id: "x" }, unrealized), false, "a phase no flow realizes is the prompt's rule, as it was");
+  assert.equal(noFlowPack("diagram", { shape: "steps", id: "x" }, { isError: false, data: {} }), false);
+});
+
+test("a refusal of steps for any other reason reaches the model as it came", async () => {
+  const model = fakeModel([toolTurn("diagram", { shape: "steps", id: "nothing/here" }), textTurn("The model does not say.")]);
+  await answer({ host, model, meter: meter() }, { messages: [{ role: "user", content: "show me nothing" }], lang: "en" }, () => {});
+  const result = model.requests[1].messages.at(-1).content[0];
+  assert.equal(result.is_error, true);
+  assert.notEqual(result.content, NO_STEPS_NOTE);
   assert.match(result.content, /nothing\/here/);
 });
 
