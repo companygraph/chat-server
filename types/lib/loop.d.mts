@@ -26,6 +26,24 @@ export type Extension = {
     condition: string;
     handling: string;
 };
+export type PathRow = {
+    from: string;
+    to: string;
+    when?: string | null;
+};
+export type PathAsk = {
+    step: string;
+    question: string;
+};
+export type PathEnd = {
+    id?: string | null;
+    name: string;
+};
+export type PathMessage = {
+    from: PathEnd;
+    to: PathEnd;
+    name?: string | null;
+};
 export type Diagram = {
     shape: string;
     title: string | null;
@@ -35,6 +53,7 @@ export type Diagram = {
         id: string;
         title: string;
         type?: string;
+        lane?: string | null;
     }[];
     omitted: number;
     links: {
@@ -57,6 +76,16 @@ export type Diagram = {
     steps?: Step[];
     extensions?: Extension[];
     actor?: string;
+    path?: PathRow[];
+    asks?: PathAsk[];
+    splits?: string[];
+    joins?: string[];
+    messages?: PathMessage[];
+    xml?: string;
+    elements?: {
+        element: string;
+        id: string;
+    }[];
     edges?: number;
 };
 export declare const NAME_CAP = 300;
@@ -110,6 +139,13 @@ export declare const diagramNote: (d: Diagram) => string;
  * @returns {Promise<Title[]>}
  */
 export declare function namesPastTheCap(host: Host, data: any): Promise<Title[]>;
+/**
+ * @param {string} name
+ * @param {Record<string, unknown>} input
+ */
+export declare const withFile: (name: string, input: Record<string, unknown>) => Record<string, unknown>;
+/** @param {string} text */
+export declare function withoutFile(text: string): string;
 export declare const MESSAGE_DEADLINE_MS = 870000;
 /**
  * @param {{ host: Host; model: Model; meter: Meter; questionCap?: number; verdict?: ReturnType<typeof verdictCheck> | null; today?: () => string; now?: () => number }} services
