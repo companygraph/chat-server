@@ -1379,6 +1379,18 @@ test("the chat asks for a flow's file itself", async () => {
   ]);
 });
 
+// The argument is the chat's to set: a file the model asks for with another shape would be
+// refused, and the visitor would get no picture.
+test("the chat takes a file out of a call for any other shape, and it draws", async () => {
+  const sent = [];
+  const spy = { ...host, tools: host.tools, call: async (name, input) => { sent.push([name, input]); return host.call(name, input); } };
+  const model = fakeModel([toolTurn("diagram", { shape: "process", id: "processes/delivery", file: true }), textTurn("Delivery runs in three phases.")]);
+  const { events, emit } = collect();
+  await answer({ host: spy, model, meter: meter() }, { messages: [{ role: "user", content: "show me the delivery process" }], lang: "en" }, emit);
+  assert.deepEqual(sent.map(([, input]) => input), [{ shape: "process", id: "processes/delivery" }]);
+  assert.equal(events.filter(([e]) => e === "diagram").length, 1);
+});
+
 test("the diagram event of a flow carries its file and its elements, and none of the note's fields", async () => {
   const model = fakeModel([toolTurn("diagram", { shape: "steps", id: "flows/build-a-change" }), textTurn("A change is built in steps.")]);
   const { events, emit } = collect();
