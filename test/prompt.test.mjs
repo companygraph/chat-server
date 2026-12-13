@@ -221,10 +221,13 @@ test("the picture sentence follows the Markdown rule where the host draws, and i
 // Four pictures show a thing that runs: a process as a whole, a use case's scenario, the sequence
 // of a context or an aggregate, and a flow step by step. The type of what is asked about says
 // which, so the sentence for steps names the other three beside it, and the three older sentences
-// stand as they were. Where steps refuses, as for a phase no flow realizes, the answer goes on in
-// words and nothing is drawn.
+// stand as they were. Where steps refuses as the host says when no flow realizes a phase or the
+// flow would draw nothing, the answer goes on in words and nothing is drawn.
 test("the diagram rule shows a flow step by step only where a flow or a phase is asked about", () => {
-  assert.ok(DIAGRAM_RULE.includes("One who asks to see a flow by its name, or how a phase runs step by step, is shown shape steps alone, with the flow's or the phase's id; a process as a whole stays shape process, how a use case runs stays shape scenario, and the sequence of a context or an aggregate stays shape flow, so the type of what is asked about says which; where steps refuses, the answer says in one sentence that the model does not describe those steps yet and goes on in words."));
+  assert.ok(DIAGRAM_RULE.includes("One who asks to see a flow by its name, or how a phase runs step by step, is shown shape steps alone, with the flow's or the phase's id; a process as a whole stays shape process, how a use case runs stays shape scenario, and the sequence of a context or an aggregate stays shape flow, so the type of what is asked about says which; where steps refuses because no flow realizes what was asked about, or because it would draw nothing, the answer says in one sentence that the model does not describe those steps yet and goes on in words."));
+  // Only those two refusals: one past the cap, or a path that cannot be followed, is a flow the model
+  // does describe, and it falls to the rule's last sentence with every other refusal.
+  assert.match(DIAGRAM_RULE, /Where diagram refuses for any other reason, answer in words and a table as you would without it\.$/);
   assert.ok(DIAGRAM_RULE.startsWith("A visitor who asks to see how the concepts relate, how a process runs, or how something connects is shown a picture: call diagram, with shape "));
   assert.ok(DIAGRAM_RULE.includes("One who asks how a use case runs, its steps, or what happens when something goes wrong, is shown shape scenario alone, with its id."));
   assert.ok(DIAGRAM_RULE.includes("One who asks for the sequence or the lifecycle of a context or an aggregate is shown that shape alone, flow for the sequence, with its id. One who asks to see a flow by its name"));
