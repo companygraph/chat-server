@@ -1360,6 +1360,95 @@ test("a path longer than the note holds says how many relations it left out", as
   assert.equal(note.relations.some((r) => r.says === "Step 20 leads to Step 21"), false, "no row past the cap is stated");
 });
 
+// A flow's file is the widget's to draw: the chat asks for it itself, so the model neither asks
+// for it nor reads it, and hands it to the widget with the picture.
+test("the chat asks for a flow's file itself", async () => {
+  const sent = [];
+  const spy = { ...host, tools: host.tools, call: async (name, input) => { sent.push([name, input]); return host.call(name, input); } };
+  const model = fakeModel([
+    toolTurn("diagram", { shape: "steps", id: "flows/build-a-change" }),
+    toolTurn("diagram", { shape: "steps", id: "flows/build-a-change", file: false }),
+    toolTurn("diagram", { shape: "process", id: "processes/delivery" }),
+    textTurn("A change is built in steps."),
+  ]);
+  await answer({ host: spy, model, meter: meter() }, { messages: [{ role: "user", content: "show me how a change is built" }], lang: "en" }, () => {});
+  assert.deepEqual(sent.map(([, input]) => input), [
+    { shape: "steps", id: "flows/build-a-change", file: true },
+    { shape: "steps", id: "flows/build-a-change", file: true },
+    { shape: "process", id: "processes/delivery" },
+  ]);
+});
+
+test("the diagram event of a flow carries its file and its elements, and none of the note's fields", async () => {
+  const model = fakeModel([toolTurn("diagram", { shape: "steps", id: "flows/build-a-change" }), textTurn("A change is built in steps.")]);
+  const { events, emit } = collect();
+  await answer({ host, model, meter: meter() }, { messages: [{ role: "user", content: "show me how a change is built" }], lang: "en" }, emit);
+  const drawn = events.filter(([e]) => e === "diagram").map(([, d]) => d);
+  assert.equal(drawn.length, 1);
+  assert.deepEqual(Object.keys(drawn[0]), ["shape", "title", "mermaid", "nodes", "omitted", "xml", "elements"]);
+  assert.match(drawn[0].xml, /^<\?xml/);
+  assert.ok(drawn[0].elements.length > 0);
+  for (const e of drawn[0].elements) assert.deepEqual(Object.keys(e), ["element", "id"]);
+  assert.equal(drawn[0].elements[0].id, idOfAddress("flows/build-a-change"), "the pool stands for the flow");
+  assert.match(drawn[0].mermaid, /^flowchart LR\n/);
+});
+
+test("the model is never given a flow's file", async () => {
+  const seen = [];
+  const verdict = async (m) => { seen.push(m); return null; };
+  const model = fakeModel([toolTurn("diagram", { shape: "steps", id: "flows/build-a-change" }), textTurn("A change is built in steps.")]);
+  await answer({ host, model, meter: meter(), verdict }, { messages: [{ role: "user", content: "show me how a change is built" }], lang: "en" }, () => {});
+  const given = model.requests[1].messages.at(-1).content[0].content;
+  for (const text of [given, ...seen[0].answers]) {
+    assert.ok(!text.includes("<?xml"), "no file");
+    assert.ok(!text.includes('"xml"'), "no key for one");
+  }
+  // An answer with no node is no picture, and the model reads the host's text: the file and its
+  // elements are taken out of it, and what is left is the host's JSON still.
+  const bare = { shape: "steps", title: "Settle a claim", mermaid: "flowchart LR", nodes: [], links: [], edges: 0, omitted: 0, path: [], asks: [], splits: [], joins: [], messages: [], xml: '<?xml version="1.0"?><definitions/>', elements: [{ element: "Flow_f1", id: "f1" }] };
+  const drawing = { ...host, call: async (name, args) => (name === "diagram" ? { text: JSON.stringify(bare, null, 2), isError: false, data: bare } : host.call(name, args)) };
+  const seenBare = [];
+  const bareModel = fakeModel([toolTurn("diagram", { shape: "steps", id: "f1" }), textTurn("It runs.")]);
+  const { events, emit } = collect();
+  await answer({ host: drawing, model: bareModel, meter: meter(), verdict: async (m) => { seenBare.push(m); return null; } }, { messages: [{ role: "user", content: "show me the flow" }], lang: "en" }, emit);
+  assert.equal(events.some(([e]) => e === "diagram"), false, "no node, no picture");
+  const bareGiven = bareModel.requests[1].messages.at(-1).content[0].content;
+  for (const text of [bareGiven, ...seenBare[0].answers]) {
+    assert.ok(!text.includes("<?xml"), "no file");
+    assert.ok(!text.includes('"xml"'), "no key for one");
+    assert.ok(!text.includes('"elements"'), "no elements either");
+  }
+  const { xml, elements, ...rest } = bare;
+  assert.deepEqual(JSON.parse(bareGiven), rest);
+});
+
+test("a host that does not know steps refuses and the answer goes on in words", async () => {
+  const sentence = "shape must be one of concepts, process, neighborhood, schema, context, aggregate, flow, lifecycle, organization, system, holds, usecase, scenario or requirements";
+  const refusal = { error: { code: "invalid_argument", message: sentence, rule: null, details: { argument: "shape" } } };
+  const older = { ...host, call: async (name, args) => (name === "diagram" ? { text: sentence, isError: true, data: refusal } : host.call(name, args)) };
+  const model = fakeModel([toolTurn("diagram", { shape: "steps", id: "flows/build-a-change" }), textTurn("A change is written, run and reviewed.")]);
+  const { events, emit } = collect();
+  await answer({ host: older, model, meter: meter() }, { messages: [{ role: "user", content: "show me how a change is built" }], lang: "en" }, emit);
+  assert.equal(events.some(([e]) => e === "diagram"), false);
+  const result = model.requests[1].messages.at(-1).content[0];
+  assert.equal(result.is_error, true);
+  assert.equal(result.content, sentence);
+  assert.deepEqual(events.filter(([e]) => e === "text").map(([, d]) => d.text), ["A change is written, run and reviewed."]);
+});
+
+test("an answer without a file is a picture still", async () => {
+  const plain = await host.call("diagram", { shape: "steps", id: "flows/build-a-change" });
+  assert.equal("xml" in plain.data, false, "the host sends no file unasked");
+  const drawing = { ...host, call: async (name, args) => (name === "diagram" ? plain : host.call(name, args)) };
+  const model = fakeModel([toolTurn("diagram", { shape: "steps", id: "flows/build-a-change" }), textTurn("A change is built in steps.")]);
+  const { events, emit } = collect();
+  await answer({ host: drawing, model, meter: meter() }, { messages: [{ role: "user", content: "show me how a change is built" }], lang: "en" }, emit);
+  const drawn = events.filter(([e]) => e === "diagram").map(([, d]) => d);
+  assert.equal(drawn.length, 1);
+  assert.deepEqual(Object.keys(drawn[0]), ["shape", "title", "mermaid", "nodes", "omitted"]);
+  assert.equal(drawn[0].mermaid, plain.data.mermaid);
+});
+
 // The notes of a process and of a scenario over the example, whole, as the suite expected them
 // before a flow could be drawn step by step: a new shape's branch adds nothing to theirs.
 const DRAWN = "The widget draws every diagram you draw under your answer, in the order drawn: every diagram you draw is shown. Write one or two sentences naming what it shows, by the titles in nodes, calling each by its type as given, and state only the relations listed in relations, as they are labeled, never another, and never write the diagram itself.";
