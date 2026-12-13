@@ -26,6 +26,24 @@ export type Extension = {
     condition: string;
     handling: string;
 };
+export type PathRow = {
+    from: string;
+    to: string;
+    when?: string | null;
+};
+export type PathAsk = {
+    step: string;
+    question: string;
+};
+export type PathEnd = {
+    id?: string | null;
+    name: string;
+};
+export type PathMessage = {
+    from: PathEnd;
+    to: PathEnd;
+    name?: string | null;
+};
 export type Diagram = {
     shape: string;
     title: string | null;
@@ -35,6 +53,7 @@ export type Diagram = {
         id: string;
         title: string;
         type?: string;
+        lane?: string | null;
     }[];
     omitted: number;
     links: {
@@ -57,6 +76,11 @@ export type Diagram = {
     steps?: Step[];
     extensions?: Extension[];
     actor?: string;
+    path?: PathRow[];
+    asks?: PathAsk[];
+    splits?: string[];
+    joins?: string[];
+    messages?: PathMessage[];
     edges?: number;
 };
 export declare const NAME_CAP = 300;

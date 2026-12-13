@@ -810,7 +810,7 @@ test("a picture of one unit of the schemas says which unit it is and names the o
   assert.doesNotMatch(wholeNote.schemas, /one unit of the meta-model/);
   assert.equal("units" in diagramOf("diagram", { isError: false, data: { ...data, shape: "concepts" } }), false, "only the schemas carry it");
   // The event the widget gets is the picture and nothing the note alone needs.
-  assert.match(fs.readFileSync(new URL("../lib/loop.mjs", import.meta.url), "utf8"), /const \{ links, everyType, core, unit, units, transitions, steps, extensions, actor, \.\.\.event \} = picture; emit\("diagram", event\);/);
+  assert.match(fs.readFileSync(new URL("../lib/loop.mjs", import.meta.url), "utf8"), /const \{ links, everyType, core, unit, units, transitions, steps, extensions, actor, path, asks, splits, joins, messages, \.\.\.event \} = picture; emit\("diagram", event\);/);
 });
 
 test("the diagram rule sends core or a pack to the schema shape by unit, where the tool takes one", () => {
@@ -1187,6 +1187,176 @@ test("an extension the picture left out is not stated as departing from a step",
   const note = JSON.parse(diagramNote(diagramOf("diagram", { isError: false, data })));
   assert.equal(note.relations.length, 5);
   assert.ok(!JSON.stringify(note.relations).includes("9a"));
+});
+
+// A flow drawn step by step: its relations are who does each step, what each step leads to and
+// on which answer, where every path is taken at once or waited for, and which message goes where,
+// each said by the steps' titles. The example's flow with a question and a message is asked for
+// through the host, as a visitor's question would ask for it.
+test("the note of a flow says who does each step, what follows what and on which answer, and which message goes where", async () => {
+  const model = fakeModel([toolTurn("diagram", { shape: "steps", id: "flows/build-a-change" }), textTurn("A change is written, run and reviewed.")]);
+  const { events, emit } = collect();
+  await answer({ host, model, meter: meter() }, { messages: [{ role: "user", content: "show me how a change is built" }], lang: "en" }, emit);
+  assert.equal(events.filter(([e]) => e === "diagram").length, 1);
+  const note = JSON.parse(model.requests[1].messages.at(-1).content[0].content);
+  assert.deepEqual([note.shape, note.title], ["steps", "Build a change"]);
+  // The host draws an event in the lane of the frame it stands in, so the start and the end carry
+  // the lane of the step beside them, and the other flow, a party, carries none.
+  assert.deepEqual(note.nodes, [
+    { title: "Specification approved", type: "step", lane: "Backend Engineer" },
+    { title: "Write the change", type: "step", lane: "Backend Engineer" },
+    { title: "Run the suite", type: "step", lane: "Build server" },
+    { title: "Review the change", type: "step", lane: "Reviewer" },
+    { title: "Write the draft page", type: "step", lane: "Backend Engineer" },
+    { title: "Read the draft page", type: "step", lane: "Reviewer" },
+    { title: "Change handed to release", type: "step", lane: "Reviewer" },
+    { title: "Fix the findings", type: "step", lane: "Backend Engineer" },
+    { title: "Publish a release", type: "flow" },
+  ]);
+  assert.deepEqual(note.relations, [
+    { says: "Specification approved is done by Backend Engineer" },
+    { says: "Write the change is done by Backend Engineer" },
+    { says: "Run the suite is done by Build server" },
+    { says: "Review the change is done by Reviewer" },
+    { says: "Write the draft page is done by Backend Engineer" },
+    { says: "Read the draft page is done by Reviewer" },
+    { says: "Change handed to release is done by Reviewer" },
+    { says: "Fix the findings is done by Backend Engineer" },
+    { says: "Specification approved leads to Write the change" },
+    { says: "Write the change leads to Run the suite" },
+    { says: "Run the suite leads to Review the change" },
+    { says: "Review the change leads to Write the draft page where the answer to \"Change accepted?\" is yes" },
+    { says: "Review the change leads to Fix the findings where the answer to \"Change accepted?\" is no" },
+    { says: "Write the draft page leads to Read the draft page" },
+    { says: "Read the draft page leads to Change handed to release" },
+    { says: "Fix the findings leads to Run the suite" },
+    { says: "Change handed to release sends \"Release requested\" to Publish a release" },
+  ]);
+  assert.equal("relationsOmitted" in note, false);
+  assert.match(note.steps, /a step of the flow or another flow it exchanges messages with/);
+  assert.match(note.steps, /taken only on that answer/);
+  assert.match(note.steps, /left to right/);
+  assert.match(note.steps, /a diamond stands where the path splits or comes together and decides nothing/);
+  assert.match(note.steps, /a dashed line is a message/);
+  assert.match(note.steps, /never that a lane owns a step/);
+  for (const key of ["path", "asks", "splits", "joins", "messages"]) assert.equal(key in note, false, `the note words ${key} and does not pass it on`);
+});
+
+// Hand-written answers in the server's form, for what the example's flows do not hold.
+const stepsAnswer = (over) => ({ shape: "steps", title: "Settle a claim", mermaid: "flowchart LR", links: [], edges: 0, omitted: 0, path: [], asks: [], splits: [], joins: [], messages: [], ...over });
+const drawsSteps = (data) => ({ ...host, call: async (name, args) => (name === "diagram" ? { text: JSON.stringify(data), isError: false, data } : host.call(name, args)) });
+const noteOf = async (data) => {
+  const model = fakeModel([toolTurn("diagram", { shape: "steps", id: "f1" }), textTurn("It runs.")]);
+  const { events, emit } = collect();
+  await answer({ host: drawsSteps(data), model, meter: meter() }, { messages: [{ role: "user", content: "show me the flow" }], lang: "en" }, emit);
+  return { note: JSON.parse(model.requests[1].messages.at(-1).content[0].content), events };
+};
+
+test("a split and a join are said of their steps", async () => {
+  const data = stepsAnswer({
+    nodes: [
+      { node: "n0", id: "a", title: "Claim filed", type: "step", lane: "Clerk" },
+      { node: "n1", id: "b", title: "Check the policy", type: "step", lane: "Clerk" },
+      { node: "n2", id: "c", title: "Check the damage", type: "step", lane: "Assessor" },
+      { node: "n3", id: "d", title: "Pay the claim", type: "step", lane: "Clerk" },
+    ],
+    path: [
+      { from: "a", to: "b", when: null }, { from: "a", to: "c", when: null },
+      { from: "b", to: "d", when: null }, { from: "c", to: "d", when: null },
+      // A row whose end is no node of the picture is left out, and so is a row out of form.
+      { from: "d", to: "gone", when: null }, { from: "d", to: 7, when: null }, null,
+    ],
+    splits: ["a", "gone", 3], joins: ["d"],
+  });
+  const picture = diagramOf("diagram", { isError: false, data });
+  assert.deepEqual(picture.path, data.path.slice(0, 5), "an entry out of form is dropped");
+  assert.deepEqual(picture.splits, ["a", "gone"]);
+  for (const key of ["path", "asks", "splits", "joins", "messages"]) assert.equal(key in /** @type {object} */ (diagramOf("diagram", { isError: false, data: { ...data, shape: "process" } })), false, `only a flow drawn step by step carries ${key}`);
+  const { note, events } = await noteOf(data);
+  assert.deepEqual(note.relations.map((r) => r.says), [
+    "Claim filed is done by Clerk",
+    "Check the policy is done by Clerk",
+    "Check the damage is done by Assessor",
+    "Pay the claim is done by Clerk",
+    "Claim filed leads to Check the policy",
+    "Claim filed leads to Check the damage",
+    "Check the policy leads to Pay the claim",
+    "Check the damage leads to Pay the claim",
+    "after Claim filed every path is taken at once",
+    "Pay the claim waits for every step that leads to it",
+  ]);
+  const drawn = events.filter(([e]) => e === "diagram").map(([, d]) => d);
+  assert.equal(drawn.length, 1);
+  for (const key of ["path", "asks", "splits", "joins", "messages", "links"]) assert.equal(key in drawn[0], false, `the event strips ${key}`);
+});
+
+test("an outside party is named by its words", async () => {
+  const data = stepsAnswer({
+    nodes: [
+      { node: "n0", id: "a", title: "Claim received", type: "step", lane: "Clerk" },
+      { node: "n1", id: "b", title: "Decision sent", type: "step", lane: "Clerk" },
+      { node: "n2", id: "f2", title: "Pay out", type: "flow" },
+    ],
+    path: [{ from: "a", to: "b", when: null }],
+    messages: [
+      { from: { id: null, name: "Claimant" }, to: { id: "a", name: "Claim received" }, name: null },
+      { from: { id: "b", name: "Decision sent" }, to: { id: null, name: "Claimant" }, name: null },
+      { from: { id: "b", name: "Decision sent" }, to: { id: "f2", name: "Pay out" }, name: "Payment ordered" },
+      // The flow itself is no node, so a message to it is drawn nowhere and stated nowhere.
+      { from: { id: "f2", name: "Pay out" }, to: { id: "f1", name: "Settle a claim" }, name: null },
+      { from: { id: "b" }, to: { id: null, name: "Claimant" }, name: null },
+    ],
+  });
+  assert.equal(diagramOf("diagram", { isError: false, data }).messages.length, 4, "a message whose end is out of form is dropped");
+  const { note } = await noteOf(data);
+  assert.deepEqual(note.relations.map((r) => r.says), [
+    "Claim received is done by Clerk",
+    "Decision sent is done by Clerk",
+    "Claim received leads to Decision sent",
+    "Claimant sends a message to Claim received",
+    "Decision sent sends a message to Claimant",
+    "Decision sent sends \"Payment ordered\" to Pay out",
+  ]);
+  assert.match(note.steps, /never call it a step/);
+  assert.equal(JSON.stringify(note.nodes).includes("Claimant"), false, "the party is in no node");
+});
+
+test("a path longer than the note holds says how many relations it left out", async () => {
+  const nodes = Array.from({ length: 40 }, (_, i) => ({ node: `n${i}`, id: `s${i}`, title: `Step ${i}`, type: "step", lane: "Clerk" }));
+  const path = Array.from({ length: 30 }, (_, i) => ({ from: `s${i}`, to: `s${i + 1}`, when: null }));
+  const { note } = await noteOf(stepsAnswer({ nodes, path }));
+  assert.equal(note.relations.length, 60);
+  assert.equal(note.relationsOmitted, 10);
+  assert.equal(note.relations.at(-1).says, "Step 19 leads to Step 20");
+  assert.equal(note.relations.some((r) => r.says === "Step 20 leads to Step 21"), false, "no row past the cap is stated");
+});
+
+// The notes of a process and of a scenario over the example, whole, as the suite expected them
+// before a flow could be drawn step by step: a new shape's branch adds nothing to theirs.
+const DRAWN = "The widget draws every diagram you draw under your answer, in the order drawn: every diagram you draw is shown. Write one or two sentences naming what it shows, by the titles in nodes, calling each by its type as given, and state only the relations listed in relations, as they are labeled, never another, and never write the diagram itself.";
+test("the other shapes' notes are what they were", async () => {
+  const process = await host.call("diagram", { shape: "process", id: "processes/delivery" });
+  assert.equal(diagramNote({ ...diagramOf("diagram", process), edges: process.data.edges }), JSON.stringify({
+    drawn: DRAWN,
+    shape: "process", title: "Delivery", nodes: [{ title: "Specify", type: "phase" }, { title: "Build", type: "phase" }, { title: "Release", type: "phase" }], edges: 4, omitted: 0,
+    relations: [
+      { from: "Specify", fromType: "phase", to: "Build", toType: "phase", label: "Reviewer" },
+      { from: "Build", fromType: "phase", to: "Release", toType: "phase", label: "Reviewer" },
+      { from: "Specify", fromType: "phase", to: "Specify", toType: "phase", label: "Reviewer: reshaped" },
+      { from: "Build", fromType: "phase", to: "Build", toType: "phase", label: "Reviewer: reworked" },
+    ],
+    process: "Each node is a phase, in the order the process passes through them, and each relation goes from the phase the work leaves to the phase it reaches. A relation whose label has no colon is a gate: the work moves on once the seats named in the label approve it. A seat is a role, whatever it is called: it approves the gate and owns nothing, so write that the seat approves the gate, or leave the seats out, and never that a phase or a seat owns, or is the owner of, another. A relation whose label has a colon is where a failed gate sends the work: before the colon the seat that decides, after it the outcomes; it may lead back to an earlier phase or stay in the same one. Where an outcome stops the process the picture shows a Stop node that is not a relation; do not name stops unless a tool said so. In German a gate is das Gate, and its seats geben es frei; a seat never besitzt.",
+  }));
+  const scenario = await host.call("diagram", { shape: "scenario", id: "use-cases/download-an-invoice" });
+  assert.equal(diagramNote({ ...diagramOf("diagram", scenario), edges: scenario.data.edges }), JSON.stringify({
+    drawn: DRAWN,
+    shape: "scenario", title: "Download an invoice", nodes: [], edges: 5, omitted: 0,
+    relations: [
+      ...SCENARIO.steps.map((s) => ({ ...s, says: `Step ${s.step}: ${s.actor}, ${s.action}` })),
+      ...SCENARIO.extensions.map((x) => ({ ...x, says: `Extension ${x.step} departs from step ${x.step[0]}. Condition: ${x.condition}. Then: ${x.handling}` })),
+    ],
+    scenario: "relations lists the steps in order, each with who acts and what they do, then the extensions, each with the step it departs from, its condition and what happens then; state them in that order as their says state them, in the answer's language, and never as arrows. A step whose actor is in nodes is a seat; any other actor is named as the scenario names it.",
+  }));
 });
 
 // The choice a request carries reaches the model, is named in `done`, and is paid for twice by a
