@@ -1299,7 +1299,7 @@ test("a flow's success path reaches the widget with its file, and the model in w
   assert.ok(picture.success.elements.length > 0 && picture.success.elements.every((x) => picture.xml.includes(`id="${x}"`)));
   const given = model.requests[1].messages.at(-1).content[0].content;
   const note = JSON.parse(given);
-  assert.equal(note.relations.filter((r) => r.says.startsWith("the success path to ")).length, 1);
+  assert.deepEqual(note.relations.filter((r) => r.says.startsWith("the success path to ")), [{ says: "the success path to Change handed to release runs through Specification approved, Write the change, Run the suite, Review the change, Write the draft page, Read the draft page and Change handed to release" }]);
   for (const x of picture.success.elements) assert.equal(given.includes(x), false, `${x} reaches the model`);
 });
 
@@ -1327,7 +1327,7 @@ test("diagramOf keeps a well-formed success and nothing else", () => {
 
 test("a way naming a step the picture does not hold leaves that step out of its line", async () => {
   const nodes = [{ node: "n0", id: "a", title: "Asked" }, { node: "n1", id: "b", title: "Answered" }];
-  const success = { ways: [{ end: "b", steps: ["a", "gone", "b"] }, { end: "nowhere", steps: ["a", "nowhere"] }] };
+  const success = { ways: [{ end: "b", steps: ["a", "gone", "b"] }, { end: "nowhere", steps: ["a", "nowhere"] }, { end: "b", steps: [] }, { end: "b", steps: ["zz"] }] };
   const { note } = await noteOf(stepsAnswer({ nodes, success }));
   assert.deepEqual(note.relations.filter((r) => r.says.startsWith("the success path")), [{ says: "the success path to Answered runs through Asked and Answered" }]);
 });
