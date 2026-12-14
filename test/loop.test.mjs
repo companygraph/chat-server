@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { answer, MESSAGE_DEADLINE_MS, namesIn, namesPastTheCap, NAME_CAP, foundNothing, diagramOf, diagramNote, restsOf, restsNote, noFlowPack, NO_STEPS_NOTE } from "../lib/loop.mjs";
+import { answer, MESSAGE_DEADLINE_MS, namesIn, namesPastTheCap, NAME_CAP, foundNothing, diagramOf, diagramNote, restsOf, restsNote, noFlowPack, NO_STEPS_NOTE, withoutFile } from "../lib/loop.mjs";
 import { connectHost } from "../lib/host.mjs";
 import { Meter, MemoryStore, ReaderMeter, ESTIMATE, estimateFor, units } from "../lib/meter.mjs";
 import { overForTest } from "../lib/model.mjs";
@@ -1271,6 +1271,7 @@ test("the note of a flow says who does each step, what follows what and on which
     { says: "Read the draft page leads to Change handed to release" },
     { says: "Fix the findings leads to Run the suite" },
     { says: "Change handed to release sends \"Reviewed change\" to Publish a release" },
+    { says: "the success path to Change handed to release runs through Specification approved, Write the change, Run the suite, Review the change, Write the draft page, Read the draft page and Change handed to release" },
   ]);
   assert.equal("relationsOmitted" in note, false);
   assert.match(note.steps, /a step of the flow or another flow it exchanges messages with/);
@@ -1282,7 +1283,24 @@ test("the note of a flow says who does each step, what follows what and on which
   assert.match(note.steps, /^Each node is a step of the flow or another flow it exchanges messages with\. A step whose relation says is done by is done by the lane named; an event, drawn as a circle, is done by no one, and the lane it stands in on the picture says nothing about who, so nodes give it no lane and relations no line\./);
   assert.match(note.steps, /never that anyone does an event/);
   assert.equal(note.relations.some((r) => /happens in|Specification approved is done|Change handed to release is done/.test(r.says)), false, "an event is given no lane");
-  for (const key of ["path", "asks", "splits", "joins", "messages"]) assert.equal(key in note, false, `the note words ${key} and does not pass it on`);
+  for (const key of ["path", "asks", "splits", "joins", "messages", "success"]) assert.equal(key in note, false, `the note words ${key} and does not pass it on`);
+});
+
+// A flow's success path goes to the widget whole, with the file's ids it colors, and to the model
+// as one line for each way, with no file id anywhere in what the model reads.
+test("a flow's success path reaches the widget with its file, and the model in words without it", async () => {
+  const model = fakeModel([toolTurn("diagram", { shape: "steps", id: "flows/build-a-change" }), textTurn("A change is written, run and reviewed.")]);
+  const { events, emit } = collect();
+  await answer({ host, model, meter: meter() }, { messages: [{ role: "user", content: "show me how a change is built" }], lang: "en" }, emit);
+  const [[, picture]] = events.filter(([e]) => e === "diagram");
+  const end = picture.nodes.find((n) => n.title === "Change handed to release").id;
+  assert.equal(picture.success.ways.length, 1);
+  assert.equal(picture.success.ways[0].end, end);
+  assert.ok(picture.success.elements.length > 0 && picture.success.elements.every((x) => picture.xml.includes(`id="${x}"`)));
+  const given = model.requests[1].messages.at(-1).content[0].content;
+  const note = JSON.parse(given);
+  assert.equal(note.relations.filter((r) => r.says.startsWith("the success path to ")).length, 1);
+  for (const x of picture.success.elements) assert.equal(given.includes(x), false, `${x} reaches the model`);
 });
 
 // Hand-written answers in the server's form, for what the example's flows do not hold.
@@ -1294,6 +1312,32 @@ const noteOf = async (data) => {
   await answer({ host: drawsSteps(data), model, meter: meter() }, { messages: [{ role: "user", content: "show me the flow" }], lang: "en" }, emit);
   return { note: JSON.parse(model.requests[1].messages.at(-1).content[0].content), events };
 };
+
+test("diagramOf keeps a well-formed success and nothing else", () => {
+  const nodes = [{ node: "n0", id: "a", title: "A" }, { node: "n1", id: "s", title: "S" }];
+  const answerWith = (over) => diagramOf("diagram", { isError: false, data: stepsAnswer({ nodes, ...over }) });
+  const success = { ways: [{ end: "a", steps: ["s", 1] }, { steps: [] }, { end: "a", steps: "s" }], elements: ["x", 2] };
+  assert.deepEqual(answerWith({ success }).success, { ways: [{ end: "a", steps: ["s"] }] });
+  assert.deepEqual(answerWith({ success, xml: "<x/>", elements: [] }).success, { ways: [{ end: "a", steps: ["s"] }], elements: ["x"] });
+  assert.equal("success" in answerWith({}), false);
+  assert.equal("success" in answerWith({ success: "all of it" }), false);
+  assert.equal("success" in answerWith({ success: { elements: ["x"] } }), false, "no ways, no path");
+  assert.equal("success" in diagramOf("diagram", { isError: false, data: { shape: "process", title: "D", mermaid: "flowchart LR", nodes, links: [], success } }), false);
+});
+
+test("a way naming a step the picture does not hold leaves that step out of its line", async () => {
+  const nodes = [{ node: "n0", id: "a", title: "Asked" }, { node: "n1", id: "b", title: "Answered" }];
+  const success = { ways: [{ end: "b", steps: ["a", "gone", "b"] }, { end: "nowhere", steps: ["a", "nowhere"] }] };
+  const { note } = await noteOf(stepsAnswer({ nodes, success }));
+  assert.deepEqual(note.relations.filter((r) => r.says.startsWith("the success path")), [{ says: "the success path to Answered runs through Asked and Answered" }]);
+});
+
+test("withoutFile takes the path's file ids out and keeps its ways", () => {
+  const ways = [{ end: "a", steps: ["a"] }];
+  const out = JSON.parse(withoutFile(JSON.stringify({ shape: "steps", success: { ways, elements: ["Step_a"] }, xml: "<x/>", elements: [] })));
+  assert.deepEqual(out, { shape: "steps", success: { ways } });
+  assert.deepEqual(JSON.parse(withoutFile(JSON.stringify({ shape: "steps", success: { ways, elements: ["Step_a"] } }))), { shape: "steps", success: { ways } }, "the ids go where the file did not come");
+});
 
 test("a split and a join are said of their steps", async () => {
   const data = stepsAnswer({
@@ -1438,7 +1482,7 @@ test("the diagram event of a flow carries its file and its elements, and none of
   await answer({ host, model, meter: meter() }, { messages: [{ role: "user", content: "show me how a change is built" }], lang: "en" }, emit);
   const drawn = events.filter(([e]) => e === "diagram").map(([, d]) => d);
   assert.equal(drawn.length, 1);
-  assert.deepEqual(Object.keys(drawn[0]), ["shape", "title", "mermaid", "nodes", "omitted", "xml", "elements"]);
+  assert.deepEqual(Object.keys(drawn[0]), ["shape", "title", "mermaid", "nodes", "omitted", "xml", "elements", "success"]);
   assert.match(drawn[0].xml, /^<\?xml/);
   assert.ok(drawn[0].elements.length > 0);
   for (const e of drawn[0].elements) assert.deepEqual(Object.keys(e), ["element", "id"]);
@@ -1498,8 +1542,9 @@ test("an answer without a file is a picture still", async () => {
   await answer({ host: drawing, model, meter: meter() }, { messages: [{ role: "user", content: "show me how a change is built" }], lang: "en" }, emit);
   const drawn = events.filter(([e]) => e === "diagram").map(([, d]) => d);
   assert.equal(drawn.length, 1);
-  assert.deepEqual(Object.keys(drawn[0]), ["shape", "title", "mermaid", "nodes", "omitted"]);
+  assert.deepEqual(Object.keys(drawn[0]), ["shape", "title", "mermaid", "nodes", "omitted", "success"]);
   assert.equal(drawn[0].mermaid, plain.data.mermaid);
+  assert.deepEqual(Object.keys(drawn[0].success), ["ways"], "without the file there are no ids on the path to color");
 });
 
 // The notes of a process and of a scenario over the example, whole, as the suite expected them

@@ -10,6 +10,13 @@ export type Cite = {
     type: string | null;
     url: string | null;
 };
+export type SuccessPath = {
+    ways: {
+        end: string;
+        steps: string[];
+    }[];
+    elements?: string[];
+};
 export type Transition = {
     aggregate: string;
     from: string | null;
@@ -86,6 +93,7 @@ export type Diagram = {
         element: string;
         id: string;
     }[];
+    success?: SuccessPath;
     edges?: number;
 };
 export declare const NAME_CAP = 300;
