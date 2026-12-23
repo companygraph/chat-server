@@ -1578,14 +1578,14 @@ test("the other shapes' notes are what they were", async () => {
 // The choice a request carries reaches the model, is named in `done`, and is paid for twice by a
 // signed-in reader: on the site's month and on their own, never on the day's share, which is the
 // visitors'.
-const OPUS_HIGH = { model: "claude-opus-5-5", effort: "high" };
+const OPUS_HIGH = { model: "claude-opus-5-6", effort: "high" };
 const readerMeter = (monthTokens = 5_000_000) => new ReaderMeter(new MemoryStore(), { monthTokens });
 const ask = [{ role: "user", content: "what is it?" }];
 
 test("choiceReachesRequest", async () => {
   const model = fakeModel([textTurn("ok")]);
   await answer({ host, model, meter: meter() }, { messages: ask, lang: "en", choice: OPUS_HIGH, reader: readerMeter() }, collect().emit);
-  assert.equal(model.requests[0].model, "claude-opus-5-5");
+  assert.equal(model.requests[0].model, "claude-opus-5-6");
   assert.equal(model.requests[0].max_tokens, 16000);
   assert.deepEqual(model.requests[0].output_config, { effort: "high" });
   assert.equal(model.options[0].timeoutMs, 840_000, "a call above low may run past the minute");

@@ -17,7 +17,7 @@ test("outputLimitPerEffort", () => {
 });
 
 test("rolesAreTheSpecs", () => {
-  assert.deepEqual(Object.fromEntries(Object.entries(MODELS).map(([id, m]) => [id, m.role])), { "claude-sonnet-5": null, "claude-sonnet-5-5": "sonnet-5-5", "claude-opus-5-5": "opus", "claude-fable-5-2": "fable", "claude-haiku-5-5": "haiku" });
+  assert.deepEqual(Object.fromEntries(Object.entries(MODELS).map(([id, m]) => [id, m.role])), { "claude-sonnet-5": null, "claude-sonnet-5-5": "sonnet-5-5", "claude-opus-5-6": "opus", "claude-fable-5-2": "fable", "claude-haiku-5-5": "haiku" });
 });
 
 test("the default is Sonnet 5 at low effort, and a call waits a minute at low and fourteen otherwise", () => {

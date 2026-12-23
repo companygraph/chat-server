@@ -23,8 +23,8 @@ test("a request names the model, the effort, the output limit, and marks the pre
 });
 
 test("paramsTakeTheChoice", () => {
-  const r = params({ system: "S", tools, messages: [{ role: "user", content: "q" }], choice: { model: "claude-opus-5-5", effort: "high" } });
-  assert.equal(r.model, "claude-opus-5-5");
+  const r = params({ system: "S", tools, messages: [{ role: "user", content: "q" }], choice: { model: "claude-opus-5-6", effort: "high" } });
+  assert.equal(r.model, "claude-opus-5-6");
   assert.equal(r.max_tokens, 16000);
   assert.equal(r.output_config.effort, "high");
   assert.equal("thinking" in r, false);
