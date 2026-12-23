@@ -21,7 +21,7 @@ const run = (args, env) => new Promise((done, fail) => {
 const offline = () => { const env = { ...process.env, ANTHROPIC_BASE_URL: "http://127.0.0.1:9" }; delete env.ANTHROPIC_API_KEY; return env; };
 
 // Every model at low, and Fable and Opus at the four efforts above it.
-const matrix = [...Object.keys(MODELS).map((model) => ({ model, effort: "low" })), ...["claude-fable-5-2", "claude-opus-5-5"].flatMap((model) => EFFORTS.slice(1).map((effort) => ({ model, effort })))];
+const matrix = [...Object.keys(MODELS).map((model) => ({ model, effort: "low" })), ...["claude-fable-5-2", "claude-opus-5-6"].flatMap((model) => EFFORTS.slice(1).map((effort) => ({ model, effort })))];
 const upper = (questions) => matrix.reduce((s, c) => s + estimateFor(c) * (MAX_ROUNDS + 1) * questions, 0).toLocaleString("en-US");
 
 test("with no flag the script estimates, calls nothing, and holds every call at its estimate for the most calls a message can make", async () => {

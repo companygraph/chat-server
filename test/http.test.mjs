@@ -528,7 +528,7 @@ test("notGrantedIs403", async () => {
   const { out, log } = lines();
   const model = capturing();
   const base = await listen({ cfg: signedIn(), signIn: verifier(), readers: readerMeters().readers, model, log });
-  const visitor = await post(base, { messages: [{ role: "user", content: "hi" }], lang: "en", model: "claude-opus-5-5", effort: "high" });
+  const visitor = await post(base, { messages: [{ role: "user", content: "hi" }], lang: "en", model: "claude-opus-5-6", effort: "high" });
   assert.equal(visitor.status, 403);
   assert.equal((await visitor.json()).error.code, "not_granted");
   const effort = await post(base, { messages: [{ role: "user", content: "hi" }], lang: "en", effort: "medium" });
@@ -550,16 +550,16 @@ test("questionLineHasModelAndEffort", async () => {
   const { keysAsked, readers } = readerMeters();
   const meter = new Meter(new MemoryStore(), { monthTokens: 1_000_000 });
   const base = await listen({ cfg: signedIn(), signIn: verifier(), readers, model, log, meter });
-  const r = await post(base, { messages: [{ role: "user", content: "hi" }], lang: "en", model: "claude-opus-5-5", effort: "high" }, { authorization: await bearer({ opus: { "org-site": "site.test" } }) });
+  const r = await post(base, { messages: [{ role: "user", content: "hi" }], lang: "en", model: "claude-opus-5-6", effort: "high" }, { authorization: await bearer({ opus: { "org-site": "site.test" } }) });
   assert.equal(r.status, 200);
   const ev = await events(r);
-  assert.deepEqual(ev.at(-1)[1].by, { model: "claude-opus-5-5", effort: "high" });
-  assert.equal(model.requests[0].model, "claude-opus-5-5");
+  assert.deepEqual(ev.at(-1)[1].by, { model: "claude-opus-5-6", effort: "high" });
+  assert.equal(model.requests[0].model, "claude-opus-5-6");
   assert.deepEqual(keysAsked, [readerKey("reader-1", "secret")], "the reader's month is kept under the key, not the sub");
   assert.equal((await meter.state()).dayTokens, 0, "a reader's message spends the site's month and not the day");
   const line = JSON.parse(out[0]);
   assert.deepEqual(Object.keys(line), KEYS);
-  assert.deepEqual([line.model, line.effort, line.refused], ["claude-opus-5-5", "high", null]);
+  assert.deepEqual([line.model, line.effort, line.refused], ["claude-opus-5-6", "high", null]);
   assert.ok(!out[0].includes("reader-1"), "no sub in the line");
   assert.ok(!out[0].includes(keysAsked[0]), "no reader key in the line");
   // A visitor's line names the default it was answered by.
@@ -593,7 +593,7 @@ test("roleLessReaderMayNotRaiseEffort", async () => {
 test("getChatListsModels", async () => {
   const visitor = await (await fetch(`${await listen()}/chat`)).json();
   assert.deepEqual(visitor.models, Object.keys(MODELS));
-  assert.deepEqual(visitor.models, ["claude-sonnet-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2", "claude-haiku-5-5"]);
+  assert.deepEqual(visitor.models, ["claude-sonnet-5", "claude-sonnet-5-5", "claude-opus-5-6", "claude-fable-5-2", "claude-haiku-5-5"]);
   assert.equal(visitor.sign_in, null);
   assert.equal(visitor.model, "claude-sonnet-5");
   const signed = await (await fetch(`${await listen({ cfg: signedIn(), signIn: verifier(), readers: readerMeters().readers })}/chat`)).json();
@@ -611,7 +611,7 @@ test("noSignInIgnoresChoiceFields", async () => {
   const { out, log } = lines();
   const model = capturing();
   const base = await listen({ model, log });
-  const r = await post(base, { messages: [{ role: "user", content: "hi" }], lang: "en", model: "claude-opus-5-5", effort: "max" });
+  const r = await post(base, { messages: [{ role: "user", content: "hi" }], lang: "en", model: "claude-opus-5-6", effort: "max" });
   assert.equal(r.status, 200);
   const ev = await events(r);
   assert.deepEqual(ev.at(-1)[1].by, { model: "claude-sonnet-5", effort: "low" });

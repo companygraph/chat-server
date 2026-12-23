@@ -53,7 +53,7 @@ const code = (c) => (e) => e.code === c;
 test("chosenDefault", () => {
   assert.deepEqual(chosen({}, null), DEFAULT_CHOICE);
   assert.deepEqual(chosen({}, reader()), DEFAULT_CHOICE);
-  assert.deepEqual(chosen({ effort: "high" }, reader("claude-opus-5-5")), { model: "claude-sonnet-5", effort: "high" }, "an absent field is its default");
+  assert.deepEqual(chosen({ effort: "high" }, reader("claude-opus-5-6")), { model: "claude-sonnet-5", effort: "high" }, "an absent field is its default");
 });
 
 test("chosenUnknownModelBadRequest", () => {
@@ -70,7 +70,7 @@ test("visitorNamingDefaultIsAnswered", () => {
 });
 
 test("visitorOtherModelNotGranted", () => {
-  assert.throws(() => chosen({ model: "claude-opus-5-5" }, null), code("not_granted"));
+  assert.throws(() => chosen({ model: "claude-opus-5-6" }, null), code("not_granted"));
 });
 
 test("visitorOtherEffortNotGranted", () => {
@@ -78,13 +78,13 @@ test("visitorOtherEffortNotGranted", () => {
 });
 
 test("readerUngrantedModelNotGranted", () => {
-  assert.throws(() => chosen({ model: "claude-fable-5-2", effort: "low" }, reader("claude-opus-5-5")), code("not_granted"));
+  assert.throws(() => chosen({ model: "claude-fable-5-2", effort: "low" }, reader("claude-opus-5-6")), code("not_granted"));
 });
 
 test("readerGrantedAnyEffort", () => {
   for (const effort of ["low", "medium", "high", "xhigh", "max"]) {
-    assert.deepEqual(chosen({ model: "claude-opus-5-5", effort }, reader("claude-opus-5-5")), { model: "claude-opus-5-5", effort });
-    assert.deepEqual(chosen({ effort }, reader("claude-opus-5-5")), { model: "claude-sonnet-5", effort }, "a role opens every effort, on the default too");
+    assert.deepEqual(chosen({ model: "claude-opus-5-6", effort }, reader("claude-opus-5-6")), { model: "claude-opus-5-6", effort });
+    assert.deepEqual(chosen({ effort }, reader("claude-opus-5-6")), { model: "claude-sonnet-5", effort }, "a role opens every effort, on the default too");
   }
 });
 

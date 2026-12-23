@@ -81,13 +81,13 @@ test("signedOutSaysNothingOfTheToken", async () => {
 
 test("roleOfThisSite", async () => {
   const v = signInVerifier(SIGN_IN, { jwks });
-  for (const [role, id] of [["sonnet-5-5", "claude-sonnet-5-5"], ["opus", "claude-opus-5-5"], ["fable", "claude-fable-5-2"], ["haiku", "claude-haiku-5-5"]]) {
+  for (const [role, id] of [["sonnet-5-5", "claude-sonnet-5-5"], ["opus", "claude-opus-5-6"], ["fable", "claude-fable-5-2"], ["haiku", "claude-haiku-5-5"]]) {
     const reader = await v.reader(`Bearer ${await token({ [ROLES]: { [role]: { [SITE_ORG]: "blust.ch" } } })}`);
     assert.equal(reader?.sub, "reader-1");
     assert.deepEqual([...(reader?.models ?? [])].sort(), [id, "claude-sonnet-5"].sort(), role);
   }
   const both = await v.reader(`Bearer ${await token({ [ROLES]: { opus: { [SITE_ORG]: "blust.ch" }, haiku: { [SITE_ORG]: "blust.ch" } } })}`);
-  assert.deepEqual([...(both?.models ?? [])].sort(), ["claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5"]);
+  assert.deepEqual([...(both?.models ?? [])].sort(), ["claude-haiku-5-5", "claude-opus-5-6", "claude-sonnet-5"]);
 });
 
 test("roleOfAnotherSite", async () => {
