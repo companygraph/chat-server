@@ -1,3 +1,4 @@
+import { APIError, APIConnectionError } from "@anthropic-ai/sdk";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -447,6 +448,63 @@ test("a credential's fault logs its own sentence and status, since neither repea
   assert.equal(faults[0].detail, sentence);
   assert.equal(faults[0].status, 404);
   assert.ok(!errors.join("").includes("secret words"));
+});
+
+// Asks one question of a chat whose model throws `fault`, and gives the chat.error lines it wrote.
+const faultsOf = async (fault, question = "hi") => {
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => errors.push(args.join(" "));
+  try {
+    const base = await listen({ model: { name: "fake", async turn() { throw fault; } }, log: () => {} });
+    await (await post(base, { messages: [{ role: "user", content: question }], lang: "en" })).text();
+  } finally { console.error = original; }
+  return { raw: errors.join(""), faults: errors.filter((e) => e.includes("chat.error")).map((e) => JSON.parse(e)) };
+};
+
+test("an error the model's stream reports is logged with its class, its type and its request id", async () => {
+  const body = { type: "error", error: { type: "overloaded_error", message: "Overloaded: secret words" } };
+  const { raw, faults } = await faultsOf(new APIError(undefined, body, undefined, new Headers({ "request-id": "req_011CabcDEF" }), "overloaded_error"));
+  assert.equal(faults.length, 1);
+  assert.equal(faults[0].name, "APIError", "the SDK's errors are all named Error; the class says which one it is");
+  assert.equal(faults[0].type, "overloaded_error");
+  assert.equal(faults[0].request, "req_011CabcDEF");
+  assert.equal(faults[0].status, null);
+  assert.ok(!raw.includes("secret words"), "the provider's message stays out");
+});
+
+test("a dropped connection is logged with the chain of causes, by name and code, and no message", async () => {
+  const socket = Object.assign(new Error("other side closed after secret words"), { name: "SocketError", code: "UND_ERR_SOCKET" });
+  const { raw, faults } = await faultsOf(new APIConnectionError({ cause: new TypeError("terminated: secret words", { cause: socket }) }));
+  assert.equal(faults[0].name, "APIConnectionError");
+  assert.deepEqual(faults[0].cause, [{ name: "TypeError", code: null }, { name: "SocketError", code: "UND_ERR_SOCKET" }]);
+  assert.ok(!raw.includes("secret words"));
+});
+
+test("a chain of causes that turns on itself ends", async () => {
+  const fault = new Error("round");
+  fault.cause = fault;
+  const { faults } = await faultsOf(fault);
+  assert.equal(faults[0].cause.length, 3);
+});
+
+test("a fault says which line of this package it passed, and nothing else of its stack", async () => {
+  const { raw, faults } = await faultsOf(new Error("boom"));
+  assert.equal(faults[0].at, null, "an error made outside the package passed none of its lines");
+  const base = new URL("..", import.meta.url).href;
+  const inside = new Error("boom");
+  inside.stack = `Error: secret words\n    at f (${base}node_modules/@anthropic-ai/sdk/lib/MessageStream.mjs:9:9)\n    at async turn (${base}lib/model.mjs:184:16)\n    at async answer (${base}lib/loop.mjs:749:5)`;
+  const second = await faultsOf(inside);
+  assert.equal(second.faults[0].at, "lib/model.mjs:184");
+  assert.ok(!(raw + second.raw).includes("secret words") && !second.raw.includes("MessageStream"));
+});
+
+test("a type, a request id or a code that is not a plain word is left out, since it may repeat the visitor", async () => {
+  const { raw, faults } = await faultsOf(Object.assign(new Error("x", { cause: Object.assign(new Error("y"), { code: "secret words" }) }), { type: "secret words", requestID: "secret words" }));
+  assert.deepEqual([faults[0].type, faults[0].request, faults[0].cause], [null, null, [{ name: "Error", code: null }]]);
+  const numbered = await faultsOf(Object.assign(new Error("x"), { name: "McpError", code: -32001 }));
+  assert.equal(numbered.faults[0].code, -32001, "a number is a code too");
+  assert.ok(!raw.includes("secret words"));
 });
 
 test("an ordinary fault still logs no message of its own", async () => {
