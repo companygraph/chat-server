@@ -13,7 +13,7 @@ import { systemPrompt, typeMap, questionIndexLine, RULES, QUESTION_RULE, KIND_RU
 // since 0.13.3 with the chat rule naming the website as the model's too, which since 0.13.4 opens
 // the website surface rather than reading surface titles, and since 0.13.5 takes a question that
 // names no place as one about the website, and since 0.38.3 with German addressing the
-// visitor as du, as the panel and the sign-in at id.blust.ch do, and since 0.52.1 with the chat
+// visitor as du, as the panel and the sign-in at id.blust.ch do, and since 0.53.0 with the chat
 // rule opening the system the chat runs on, where the model holds one. Kept
 // here, not read from git at test time, so the comparison below is exact and does not depend
 // on the repository's history staying reachable; the point of the comparison is that the
