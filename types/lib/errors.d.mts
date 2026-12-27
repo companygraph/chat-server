@@ -44,3 +44,15 @@ export declare const refusal: (err: ChatError) => {
         retryAt?: string;
     };
 };
+/** @param {unknown} err */
+export declare const faultFields: (err: unknown) => {
+    name: string | null;
+    code: unknown;
+    type: string | null;
+    request: string | null;
+    cause: {
+        name: string | null;
+        code: unknown;
+    }[];
+    at: string | null;
+};
